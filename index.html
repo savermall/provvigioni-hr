@@ -87,6 +87,24 @@ svg.map{width:100%;height:auto;display:block}svg.map path{cursor:pointer;stroke:
 
 <!-- ADMIN -->
 <div id="viewAdmin" class="wrap hidden">
+<div class="tabs" id="admNav" style="margin:10px 0 6px">
+ <div class="tab active" data-pg="pano">Panoramica</div>
+ <div class="tab" data-pg="agenti">Resoconto agenti</div>
+ <div class="tab" data-pg="clienti">Clienti</div>
+</div>
+<div id="pageAgenti" class="hidden">
+ <div class="card"><h3>Resoconto agenti 2026</h3>
+  <table><thead><tr><th>Agente</th><th>Zona</th><th>Quota</th><th class="n">Maturato</th><th class="n">Pagato</th><th class="n">Residuo</th></tr></thead><tbody id="rowsSaldare"></tbody></table>
+  <div class="foot" id="saldareTot"></div></div>
+ <div class="card"><h3>Pagamenti registrati</h3>
+  <table><thead><tr><th>Data</th><th>Agente</th><th class="n">Importo</th><th>Metodo</th><th>Note</th></tr></thead><tbody id="rowsPag"></tbody></table></div>
+</div>
+<div id="pageClienti" class="hidden">
+ <div class="card"><h3>Clienti per regione</h3>
+  <div class="muted">Clicca una regione: l'elenco si apre ordinato dall'ordine piu recente.</div>
+  <div id="zoneAcc"></div></div>
+</div>
+
  <div class="card"><div class="kpis" id="kpis"></div><div class="foot" id="aggAd"></div></div>
  <div class="card"><div class="grid">
    <div><h3>Mappa &mdash; clicca una regione</h3><div id="mapbox"></div><div class="legend" id="legend"></div></div>
@@ -215,7 +233,7 @@ document.getElementById('go').onclick=async function(){
   try{ var d=await decrypt(p,blob);
     document.getElementById('loginWrap').classList.add('hidden');
     document.getElementById('out').classList.remove('hidden');
-    if(d.tipo==='admin'){ renderAdmin(d); } else { renderAgente(d); }
+    if(d.tipo==='admin'){ renderAdmin(d); adminNav(d); } else { renderAgente(d); }
   }catch(_){ e.textContent='Username o password non validi.'; }
 };
 document.getElementById('tProv').onclick=function(){ showTab('prov'); };
@@ -237,5 +255,52 @@ document.getElementById('out').onclick=function(){
   ['viewAgente','viewAdmin'].forEach(function(id){document.getElementById(id).classList.add('hidden');});
   document.getElementById('loginWrap').classList.remove('hidden'); document.getElementById('out').classList.add('hidden'); document.getElementById('p').value='';
 };
+
+function adminNav(A){
+  var nav=document.getElementById('admNav'); if(!nav) return;
+  var cards=document.querySelectorAll('#viewAdmin > .card');
+  for(var i=0;i<cards.length;i++){ if(cards[i].className.indexOf('pg-pano')<0) cards[i].className+=' pg-pano'; }
+  function show(p){
+    var t=nav.querySelectorAll('.tab');
+    for(var i=0;i<t.length;i++){ t[i].className='tab'+(t[i].getAttribute('data-pg')===p?' active':''); }
+    var c=document.querySelectorAll('#viewAdmin > .card');
+    for(var i=0;i<c.length;i++){ var el=c[i]; if(el.className.indexOf('pg-pano')>=0){ el.style.display=(p==='pano'?'':'none'); } }
+    document.getElementById('pageAgenti').className=(p==='agenti'?'':'hidden');
+    document.getElementById('pageClienti').className=(p==='clienti'?'':'hidden');
+  }
+  Array.prototype.forEach.call(nav.children,function(b){ b.onclick=function(){ show(b.getAttribute('data-pg')); }; });
+  var s='',tm=0,tp=0,tr=0;
+  (A.saldare||[]).forEach(function(x){ tm+=x.tot||0; tp+=x.pagato||0; tr+=x.residuo||0;
+    s+='<tr><td>'+x.agente+'</td><td>'+(x.zona||'')+'</td><td>'+(x.quota||'')+'</td><td class="n">'+euro(x.tot||0)+'</td><td class="n">'+euro(x.pagato||0)+'</td><td class="n">'+euro(x.residuo||0)+'</td></tr>';
+  });
+  s+='<tr><th>Totale</th><th></th><th></th><th class="n">'+euro(tm)+'</th><th class="n">'+euro(tp)+'</th><th class="n">'+euro(tr)+'</th></tr>';
+  document.getElementById('rowsSaldare').innerHTML=s;
+  document.getElementById('saldareTot').textContent='Maturato '+euro(tm)+' - pagato '+euro(tp)+' - residuo '+euro(tr);
+  var pp='';
+  (A.pagamenti||[]).forEach(function(p){ pp+='<tr><td>'+(p.data||'')+'</td><td>'+(p.agente||'')+'</td><td class="n">'+euro(p.importo||0)+'</td><td>'+(p.metodo||'')+'</td><td>'+(p.note||'')+'</td></tr>'; });
+  document.getElementById('rowsPag').innerHTML=pp||'<tr><td colspan="5" class="muted">Nessun pagamento</td></tr>';
+  var MO={Gen:1,Feb:2,Mar:3,Apr:4,Mag:5,Giu:6,Lug:7,Ago:8,Set:9,Ott:10,Nov:11,Dic:12};
+  var html='';
+  Object.keys(A.zone).forEach(function(z){
+    var cl=(A.zone[z].clienti||[]).slice().sort(function(a,b){
+      var ma=MO[a.ultimo]||0, mb=MO[b.ultimo]||0;
+      if(mb!==ma) return mb-ma;
+      return (b.tot26||0)-(a.tot26||0);
+    });
+    if(!cl.length) return;
+    html+='<div class="zacc" style="border-top:1px solid #e6e6e6;padding:6px 0"><div class="zh" data-z="'+z+'" style="cursor:pointer;padding:6px 0"><b>'+z+'</b> <span class="muted">('+cl.length+')</span><span style="float:right" class="ar">&#9662;</span></div><div class="zb hidden"><table><thead><tr><th>Cliente</th><th>Citta</th><th>Ultimo</th><th class="n">2026</th><th class="n">Ordini</th></tr></thead><tbody>';
+    cl.forEach(function(c){ html+='<tr><td>'+c.nome+'</td><td>'+(c.citta||'')+'</td><td>'+(c.ultimo||'-')+'</td><td class="n">'+euro(c.tot26||0)+'</td><td class="n">'+(c.n26||0)+'</td></tr>'; });
+    html+='</tbody></table></div></div>';
+  });
+  var acc=document.getElementById('zoneAcc'); acc.innerHTML=html;
+  Array.prototype.forEach.call(acc.querySelectorAll('.zh'),function(hd){
+    hd.onclick=function(){
+      var b=hd.nextElementSibling;
+      b.className=(b.className.indexOf('hidden')>=0?'zb':'zb hidden');
+      var ar=hd.querySelector('.ar'); if(ar) ar.innerHTML=(b.className.indexOf('hidden')>=0?'&#9662;':'&#9652;');
+    };
+  });
+  show('pano');
+}
 </script>
 </body></html>
