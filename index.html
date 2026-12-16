@@ -130,6 +130,15 @@ async function decrypt(pw, blob){
   var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,data)));
 }
+async function decryptKey(raw, blob){
+  var key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(blob.iv)},key,b64(blob.data))));
+}
+function mostraDati(d){
+  document.getElementById('loginWrap').classList.add('hidden');
+  document.getElementById('out').classList.remove('hidden');
+  if(d.tipo==='admin'){ renderAdmin(d); adminNav(d); } else { renderAgente(d); }
+}
 var STATE={open:null,tab:'prov'};
 /* ---- AGENTE ---- */
 var ORD=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
@@ -231,9 +240,7 @@ document.getElementById('go').onclick=async function(){
   var e=document.getElementById('err'); e.textContent=''; var blob=BLOBS[u];
   if(!blob){ e.textContent='Username o password non validi.'; return; }
   try{ var d=await decrypt(p,blob);
-    document.getElementById('loginWrap').classList.add('hidden');
-    document.getElementById('out').classList.remove('hidden');
-    if(d.tipo==='admin'){ renderAdmin(d); adminNav(d); } else { renderAgente(d); }
+    mostraDati(d);
   }catch(_){ e.textContent='Username o password non validi.'; }
 };
 document.getElementById('tProv').onclick=function(){ showTab('prov'); };
@@ -252,6 +259,7 @@ document.getElementById('home').onclick=function(){
   }
 };
 document.getElementById('out').onclick=function(){
+  try{ sessionStorage.removeItem('gw_hr'); localStorage.removeItem('gw_hr'); }catch(e){}
   ['viewAgente','viewAdmin'].forEach(function(id){document.getElementById(id).classList.add('hidden');});
   document.getElementById('loginWrap').classList.remove('hidden'); document.getElementById('out').classList.add('hidden'); document.getElementById('p').value='';
 };
@@ -302,5 +310,15 @@ function adminNav(A){
   });
   show('pano');
 }
+
+/* ---- INGRESSO DAL PORTALE GREEN WORLD (stessa origine: il portale scrive qui la chiave gia' derivata) ---- */
+(async function(){
+  try{
+    var s=JSON.parse(sessionStorage.getItem('gw_hr')||localStorage.getItem('gw_hr')||'null');
+    if(!s||!BLOBS[s.u]) return;
+    mostraDati(await decryptKey(b64(s.k),BLOBS[s.u]));
+  }catch(e){ try{ sessionStorage.removeItem('gw_hr'); localStorage.removeItem('gw_hr'); }catch(_){} }
+})();
 </script>
+<script src="torna.js?v=1" data-solo-sso="1"></script>
 </body></html>
