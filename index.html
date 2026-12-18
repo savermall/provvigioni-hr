@@ -54,6 +54,7 @@ svg.map{width:100%;height:auto;display:block}svg.map path{cursor:pointer;stroke:
 .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:#41544a}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bd{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}.bd.ok{background:#e3f1e4;color:#1B5E20}.bd.lo{background:#fff3cd;color:#8a6d00}.bd.hi{background:#fde0e0;color:#b00020}.cgrp{margin-top:18px}.cgrp td{vertical-align:top}.cgrp .sub{color:#7a8a7c;font-size:12px}
+.zchips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.zchip{font-family:inherit;padding:7px 14px;border-radius:999px;background:#f0f6f0;color:#3c5a3f;border:1px solid #e0ece0;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}.zchip span{opacity:.6;font-weight:500;margin-left:3px}.zchip:hover{background:#e3f0e3;filter:none}.zchip.on{background:var(--g);color:#fff;border-color:var(--g)}.zchip.on span{opacity:.85}
 </style></head><body>
 <header><img id="home" src="logo.png" alt="H&R the wire man" class="logo-img" title="Home"><h1>Area riservata &middot; Provvigioni</h1><div class="sp"></div><button id="out" class="ghost hidden">Esci</button></header>
 
@@ -104,7 +105,7 @@ svg.map{width:100%;height:auto;display:block}svg.map path{cursor:pointer;stroke:
 <div id="pageCondiz" class="hidden">
  <div class="card"><h3>Condizioni di pagamento e solleciti</h3>
   <div class="muted">Clienti H&amp;R 2025-2026: chi ha la dilazione e chi paga solo in anticipo. Visibile solo a te.</div>
-  <div style="margin:10px 0"><select id="condZona"></select></div>
+  <div class="zchips" id="condZona"></div>
   <div class="kpis" id="condKpi"></div>
   <div id="condBox"></div>
   <div class="foot" id="condFoot"></div></div>
@@ -274,15 +275,17 @@ document.getElementById('out').onclick=function(){
   document.getElementById('loginWrap').classList.remove('hidden'); document.getElementById('out').classList.add('hidden'); document.getElementById('p').value='';
 };
 
+var CONDZ='';
 function renderCondiz(A){
   var C=A.cond, box=document.getElementById('condBox'); if(!box||!C) return;
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
   function sev(c){var m=0,g=0;(c.sol||[]).forEach(function(s){if(s.liv>m)m=s.liv;if(s.gg>g)g=s.gg;});return m*1000+g;}
-  var sel=document.getElementById('condZona');
-  if(!sel.getAttribute('data-ok')){var zs={};C.clienti.forEach(function(c){zs[c.zona]=c.agente;});var o='<option value="">Tutte le zone</option>';
-    Object.keys(zs).sort().forEach(function(z){o+='<option value="'+z+'">'+z+' - '+esc(zs[z])+'</option>';});
-    sel.innerHTML=o;sel.setAttribute('data-ok','1');sel.onchange=function(){renderCondiz(A);};}
-  var zf=sel.value;
+  var zs={},cnt={};C.clienti.forEach(function(c){zs[c.zona]=1;cnt[c.zona]=(cnt[c.zona]||0)+1;});
+  var chips='<button type="button" class="zchip'+(CONDZ===''?' on':'')+'" data-z="">Tutte <span>'+C.clienti.length+'</span></button>';
+  Object.keys(zs).sort().forEach(function(z){chips+='<button type="button" class="zchip'+(CONDZ===z?' on':'')+'" data-z="'+z+'">'+z.charAt(0)+z.slice(1).toLowerCase()+' <span>'+cnt[z]+'</span></button>';});
+  var cz=document.getElementById('condZona'); cz.innerHTML=chips;
+  Array.prototype.forEach.call(cz.querySelectorAll('.zchip'),function(b){b.onclick=function(){CONDZ=b.getAttribute('data-z');renderCondiz(A);};});
+  var zf=CONDZ;
   var T={A:['Con dilazione','pagano a 30/60/90 giorni (o 50% + 50%)'],B:['Tornati ad anticipato','avevano la dilazione, ora pagano solo in anticipo'],C:['Sempre anticipato','nessuna dilazione nel periodo']};
   var all=C.clienti.filter(function(c){return !zf||c.zona===zf;});
   var nA=0,nB=0,nC=0,gr=0;all.forEach(function(c){if(c.cat==='A')nA++;else if(c.cat==='B')nB++;else nC++;if(sev(c)>=4000)gr++;});
@@ -303,7 +306,7 @@ function renderCondiz(A){
   });
   box.innerHTML=h;
   document.getElementById('condFoot').textContent='Aggiornato al '+C.aggiornato+'. '+C.fonte+'. '+C.note;
-}
+}/*end-cond-js*/
 function adminNav(A){
   var nav=document.getElementById('admNav'); if(!nav) return;
   var cards=document.querySelectorAll('#viewAdmin > .card');
