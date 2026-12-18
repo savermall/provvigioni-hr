@@ -55,6 +55,7 @@ svg.map{width:100%;height:auto;display:block}svg.map path{cursor:pointer;stroke:
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bd{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}.bd.ok{background:#e3f1e4;color:#1B5E20}.bd.lo{background:#fff3cd;color:#8a6d00}.bd.hi{background:#fde0e0;color:#b00020}.cgrp{margin-top:18px}.cgrp td{vertical-align:top}.cgrp .sub{color:#7a8a7c;font-size:12px}
 .zchips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.zchip{font-family:inherit;padding:7px 14px;border-radius:999px;background:#f0f6f0;color:#3c5a3f;border:1px solid #e0ece0;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}.zchip span{opacity:.6;font-weight:500;margin-left:3px}.zchip:hover{background:#e3f0e3;filter:none}.zchip.on{background:var(--g);color:#fff;border-color:var(--g)}.zchip.on span{opacity:.85}
+/*dp-css*/.dpbig{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:13px;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}.dpbig .l{font-size:13px;opacity:.9}.dpbig .v{font-size:36px;font-weight:800;line-height:1.1}.dpsub{font-size:14px;font-weight:700;text-align:right}.dpsub span{font-size:12px;font-weight:500;opacity:.85}.dpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:14px}.dpc{border:1px solid #e0ece0;border-left:5px solid #9aa89c;border-radius:12px;padding:12px 14px;background:#fff}.dpc.due{border-left-color:#e65100;background:#fff8f1}.dpc.ok{border-left-color:#2e7d32;background:#f3faf3}.dpc.nil{opacity:.65}.dpn{font-weight:800;font-size:15px}.dpz{font-size:12px;color:#7a8a7c;margin-bottom:6px}.dpa{font-size:24px;font-weight:800;color:#b34100}.dpc.ok .dpa{color:#1B5E20;font-size:20px}.dpc.nil .dpa{color:#9aa89c}.dpl{font-size:12px;color:#7a8a7c}.dpbar{height:7px;background:#e8ece8;border-radius:99px;margin:9px 0 4px;overflow:hidden}.dpbar i{display:block;height:100%;background:#2e7d32;border-radius:99px}.dpm{font-size:11px;color:#7a8a7c}/*end-dp-css*/
 </style></head><body>
 <header><img id="home" src="logo.png" alt="H&R the wire man" class="logo-img" title="Home"><h1>Area riservata &middot; Provvigioni</h1><div class="sp"></div><button id="out" class="ghost hidden">Esci</button></header>
 
@@ -96,6 +97,7 @@ svg.map{width:100%;height:auto;display:block}svg.map path{cursor:pointer;stroke:
  <div class="tab" data-pg="condiz">Condizioni clienti</div>
 </div>
 <div id="pageAgenti" class="hidden">
+ <div class="card" id="dpHero"><div class="dpbig"><div><div class="l">Da pagare agli agenti</div><div class="v" id="dpTot"></div></div><div class="dpsub" id="dpSub"></div></div><div class="dpgrid" id="dpGrid"></div></div>
  <div class="card"><h3>Resoconto agenti 2026</h3>
   <table><thead><tr><th>Agente</th><th>Zona</th><th>Quota</th><th class="n">Maturato</th><th class="n">Pagato</th><th class="n">Residuo</th></tr></thead><tbody id="rowsSaldare"></tbody></table>
   <div class="foot" id="saldareTot"></div></div>
@@ -307,6 +309,25 @@ function renderCondiz(A){
   box.innerHTML=h;
   document.getElementById('condFoot').textContent='Aggiornato al '+C.aggiornato+'. '+C.fonte+'. '+C.note;
 }/*end-cond-js*/
+/*dp-js*/function renderDaPagare(A){
+  var g=document.getElementById('dpGrid'); if(!g) return;
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  var L=(A.saldare||[]).slice().sort(function(a,b){return (b.residuo||0)-(a.residuo||0);});
+  var tm=0,tp=0,tr=0,n=0; L.forEach(function(x){tm+=x.tot||0;tp+=x.pagato||0;if((x.residuo||0)>0.5){tr+=x.residuo;n++;}});
+  document.getElementById('dpTot').textContent=euro(tr);
+  document.getElementById('dpSub').innerHTML=(n?n+(n===1?' agente da saldare':' agenti da saldare'):'Tutto saldato')+'<br><span>maturato '+euro(tm)+' &middot; pagato '+euro(tp)+'</span>';
+  var h='';
+  L.forEach(function(x){
+    var t=x.tot||0,p=x.pagato||0,r=x.residuo||0,due=r>0.5,pc=t>0?Math.max(0,Math.min(100,Math.round(p/t*100))):0;
+    h+='<div class="dpc '+(due?'due':(t>0?'ok':'nil'))+'"><div class="dpn">'+esc(x.agente)+'</div><div class="dpz">'+esc(x.zona||'')+(x.quota?' &middot; '+esc(x.quota):'')+'</div>';
+    if(t>0){
+      h+='<div class="dpa">'+(due?euro(r):'&#10003; Saldato')+'</div><div class="dpl">'+(due?'ancora da dare':'nulla da dare')+'</div>'
+       +'<div class="dpbar"><i style="width:'+pc+'%"></i></div><div class="dpm">pagato '+euro(p)+' di '+euro(t)+' ('+pc+'%)</div>';
+    } else { h+='<div class="dpa">&mdash;</div><div class="dpl">nessuna provvigione maturata</div>'; }
+    h+='</div>';
+  });
+  g.innerHTML=h;
+}/*end-dp-js*/
 function adminNav(A){
   var nav=document.getElementById('admNav'); if(!nav) return;
   var cards=document.querySelectorAll('#viewAdmin > .card');
@@ -328,6 +349,7 @@ function adminNav(A){
   s+='<tr><th>Totale</th><th></th><th></th><th class="n">'+euro(tm)+'</th><th class="n">'+euro(tp)+'</th><th class="n">'+euro(tr)+'</th></tr>';
   document.getElementById('rowsSaldare').innerHTML=s;
   document.getElementById('saldareTot').textContent='Maturato '+euro(tm)+' - pagato '+euro(tp)+' - residuo '+euro(tr);
+  renderDaPagare(A);
   var pp='';
   (A.pagamenti||[]).forEach(function(p){ pp+='<tr><td>'+(p.data||'')+'</td><td>'+(p.agente||'')+'</td><td class="n">'+euro(p.importo||0)+'</td><td>'+(p.metodo||'')+'</td><td>'+(p.note||'')+'</td></tr>'; });
   document.getElementById('rowsPag').innerHTML=pp||'<tr><td colspan="5" class="muted">Nessun pagamento</td></tr>';
